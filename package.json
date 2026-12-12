@@ -1,0 +1,10 @@
+{
+  "name": "reservation-application-staff-customers",
+  "private": true,
+  "scripts": {
+    "build": "wrangler pages functions build functions --outdir .wrangler/pages-functions"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}
