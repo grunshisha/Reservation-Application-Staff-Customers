@@ -4,27 +4,26 @@
 - **Staff page** (`/staff/`): for the shop iPad. PIN login, table status, reservation list, alerts for new bookings.
 - Japanese by default, English with the EN button.
 
-Runs on Cloudflare Pages (the pages and the server code) with a Cloudflare D1 database. One account, no build step.
+Runs on Cloudflare Workers with static assets, Pages Functions, and a Cloudflare D1 database.
 Customers' names and notes are only visible to logged-in staff.
 
 ## Set it up (about 15 minutes)
 
 1. **Create a free Cloudflare account** at dash.cloudflare.com.
-2. **Create the database.** Storage & Databases → D1 → Create database. Name it `grun-reservations`.
+2. **Create the database.** Storage & Databases → D1 → Create database. Name it `grun-reservation`.
    Open it, go to the Console tab, paste the whole of `migrations/0001_init.sql` and run it.
-3. **Create the site.** Workers & Pages → Create → Pages → Connect to Git → pick this repository.
-   - Framework preset: None
-   - Build command: leave empty
-   - Build output directory: `public`
-4. **Connect the database.** Project → Settings → Bindings → Add → D1 database.
-   Variable name must be exactly `DB`, database `grun-reservations`.
-5. **Set the secrets.** Settings → Variables and Secrets → Add (type: Secret):
+   Set `database_id` in `wrangler.jsonc` to this database's ID.
+3. **Create the Worker.** Workers & Pages → Create → Workers Builds → connect this repository.
+   - Set the Worker name to exactly `reservation-application-staff-customers`.
+   - Set the Root directory to the repository root (the folder containing `wrangler.jsonc` and `functions/`).
+   - Set the build command to `npm run build` and the deploy command to `npx wrangler deploy`.
+4. **Set the secrets.** In the Worker settings, open Variables and Secrets → Add (type: Secret):
    - `STAFF_PIN`: the PIN staff type on the iPad (for example 6 digits)
    - `SESSION_SECRET`: a long random string (30+ characters)
-6. **Redeploy** (Deployments → the latest one → Retry deployment) so the binding and secrets take effect.
-7. **On the iPad:** open `https://<your-site>/staff/` in Safari, log in, then Share → Add to Home Screen.
+5. **Redeploy** (Deployments → the latest one → Retry deployment) so the binding and secrets take effect.
+6. **On the iPad:** open `https://<your-site>/staff/` in Safari, log in, then Share → Add to Home Screen.
    It then opens full screen like an app and keeps the screen awake while open.
-8. **Instagram and Google Maps:** use `https://<your-site>/` as the link in the Instagram bio and as the website or reservation link in the Google Business Profile.
+7. **Instagram and Google Maps:** use `https://<your-site>/` as the link in the Instagram bio and as the website or reservation link in the Google Business Profile.
 
 Never put the PIN or secret in the code. They live only in Cloudflare.
 
