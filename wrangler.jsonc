@@ -14,5 +14,13 @@
       "database_name": "grun-reservation",
       "database_id": "d493765c-5ebc-4443-8040-bcb766e8febe"
     }
-  ]
+  ],
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_id": "e1128a99-3ce2-413c-a121-284e0ffe17b0"
+      }
+    ]
+  }
 }
