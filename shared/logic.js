@@ -7,7 +7,7 @@ export const MAX_PARTY = 4;   // biggest group that can reserve
 export const MAX_CAP = 8;     // most seats staff can set for one table (walk-ins)
 
 // Weekday number (0 = Sunday) : [opens, closes] in hours. Days not listed are closed.
-export const HOURS = { 1: [18, 23], 4: [18, 23], 5: [18, 23], 6: [16, 23] };
+export const HOURS = { 0: [16, 23], 1: [18, 23], 4: [18, 23], 5: [18, 23], 6: [16, 23] };
 
 export const STEP = 30;               // minutes between booking times
 export const LAST_BEFORE_CLOSE = 0;   // last booking time is this many minutes before closing (0 = closing time itself)
