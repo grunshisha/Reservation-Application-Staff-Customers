@@ -5,6 +5,7 @@
 const MODE = window.MODE === 'staff' ? 'staff' : 'guest';
 const POLL_MS = MODE === 'staff' ? 4000 : 15000;
 const TABLE_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8];
+const MIN_BOOKING_PARTY_LIMIT = 4;
 
 /* ---------- text ---------- */
 const I18N = {
@@ -290,19 +291,20 @@ function showLogin() {
 /* ---------- booking form ---------- */
 function buildForm(host, opts) {
   const today = S.cfg.today;
+  const maxParty = Math.max(S.cfg.maxParty, MIN_BOOKING_PARTY_LIMIT);
   const horizon = addDays(today, S.cfg.horizonDays);
   const bookable = k => k >= today && k <= horizon && !!hoursOf(k);
   const nextBookable = () => { for (let i = 0; i <= S.cfg.horizonDays; i++) { const k = addDays(today, i); if (bookable(k)) return k; } return ''; };
   if (!F.date || !bookable(F.date)) F.date = nextBookable() || today;
   F.cm = F.date.slice(0, 7);
   F.time = '';
-  if (F.party > S.cfg.maxParty) F.party = S.cfg.maxParty;
+  if (F.party > maxParty) F.party = maxParty;
   const p = 'bk' + (opts.staff ? 's' : 'g');
   const slotsPath = opts.staff ? '/api/staff/slots' : '/api/slots';
   const bookPath = opts.staff ? '/api/staff/book' : '/api/book';
   host.innerHTML = `<form class="bk" novalidate>
     <div class="f"><div class="lg" id="${p}-dl">${esc(t('date'))}</div><div class="cal" id="${p}-cal" role="group" aria-labelledby="${p}-dl"></div><p class="hint" id="${p}-caldate"></p></div>
-    <fieldset class="f"><legend>${esc(t('party'))}</legend><div class="chips" id="${p}-party">${Array.from({ length: S.cfg.maxParty }, (_, i) => i + 1).map(n => `<button type="button" data-p="${n}" aria-pressed="${n === F.party}" aria-label="${esc(t('peopleN', n))}">${n}</button>`).join('')}</div></fieldset>
+    <fieldset class="f"><legend>${esc(t('party'))}</legend><div class="chips" id="${p}-party">${Array.from({ length: maxParty }, (_, i) => i + 1).map(n => `<button type="button" data-p="${n}" aria-pressed="${n === F.party}" aria-label="${esc(t('peopleN', n))}">${n}</button>`).join('')}</div></fieldset>
     <fieldset class="f"><legend>${esc(t('time'))}</legend><div class="slots" id="${p}-slots"></div><p class="hint" id="${p}-hint"></p></fieldset>
     <div class="f"><label for="${p}-name">${esc(t('name'))}</label><input id="${p}-name" autocomplete="name" maxlength="40" value="${esc(F.name)}"></div>
     <div class="f"><label for="${p}-note">${esc(t('note'))}</label><input id="${p}-note" maxlength="200" value="${esc(F.note)}"></div>
