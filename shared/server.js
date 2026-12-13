@@ -49,21 +49,19 @@ export async function loadCtx(env) {
 }
 
 const config = (c) => ({
-  today: dateKey(c.now), horizonDays: HORIZON_DAYS, hours: HOURS, step: STEP, durMin: DUR_MIN,
+  today: dateKey(c.now), horizonDays: HORIZON_DAYS, hours: HOURS, step: STEP, durMin: DUR_MIN, maxParty: MAX_PARTY,
 });
 
 function summarize(c) {
   let free = 0, seats = 0;
   for (const n of TABLES) if (effStatus(n, c).st === 'free') { free++; seats += capOf(n, c); }
-  return { free, seats, total: TABLES.length };
+  return { free, seats, total: TABLES.length, level: free >= 3 ? 'open' : free >= 1 ? 'few' : 'full' };
 }
 
-// Public view: no names, notes or party sizes.
+// Public view: only the number of seats open right now. No tables, names or party sizes.
 export function publicView(c) {
-  return {
-    now: c.now, cfg: config(c), summary: summarize(c),
-    tables: TABLES.map((n) => ({ n, cap: capOf(n, c), st: effStatus(n, c).st })),
-  };
+  const s = summarize(c);
+  return { now: c.now, cfg: config(c), summary: { seats: s.seats, level: s.level } };
 }
 export function staffView(c) {
   return {
@@ -127,7 +125,8 @@ export async function createReservation(env, input, source) {
     await env.DB.prepare('DELETE FROM reservations WHERE id = ?').bind(id).run();
     return { status: 409, body: { error: 'full' } };
   }
-  return { status: 200, body: { id, date, time, party, tables } };
+  // Only staff see which tables a booking was given.
+  return { status: 200, body: source === 'staff' ? { id, date, time, party, tables } : { id, date, time, party } };
 }
 
 /* ---------- staff login ---------- */

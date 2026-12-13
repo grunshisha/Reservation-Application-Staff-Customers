@@ -1,5 +1,5 @@
 import { json, readJson, requireStaff } from '../../../shared/server.js';
-import { TABLES, MAX_PARTY } from '../../../shared/logic.js';
+import { TABLES, MAX_CAP } from '../../../shared/logic.js';
 
 // body: { n, action: 'use' | 'free' | 'cap', party?, cap? }
 export async function onRequestPost({ request, env }) {
@@ -10,7 +10,7 @@ export async function onRequestPost({ request, env }) {
   if (!TABLES.includes(n)) return json({ error: 'invalid' }, 400);
 
   if (b.action === 'use') {
-    const party = Math.max(0, Math.min(MAX_PARTY, Math.floor(Number(b.party) || 0)));
+    const party = Math.max(0, Math.min(MAX_CAP, Math.floor(Number(b.party) || 0)));
     await env.DB.prepare("UPDATE floor_tables SET status='occupied', party=?, since=? WHERE n=?").bind(party, Date.now(), n).run();
   } else if (b.action === 'free') {
     await env.DB.prepare("UPDATE floor_tables SET status='free', party=0 WHERE n=?").bind(n).run();
@@ -23,7 +23,7 @@ export async function onRequestPost({ request, env }) {
     }
   } else if (b.action === 'cap') {
     const cap = Math.floor(Number(b.cap));
-    if (!(cap >= 1 && cap <= MAX_PARTY)) return json({ error: 'invalid' }, 400);
+    if (!(cap >= 1 && cap <= MAX_CAP)) return json({ error: 'invalid' }, 400);
     await env.DB.prepare('UPDATE floor_tables SET cap=? WHERE n=?').bind(cap, n).run();
   } else {
     return json({ error: 'invalid' }, 400);

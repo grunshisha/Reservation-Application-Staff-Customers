@@ -3,13 +3,14 @@
 export const TABLES = [1, 2, 3, 4, 5, 6, 7, 8];
 export const BLOCKS = [[2, 3], [4, 5], [6, 7]]; // neighbouring tables that can be joined for large groups
 export const DEFAULT_CAP = 4;                   // seats per table until staff change it on the iPad
-export const MAX_PARTY = 8;
+export const MAX_PARTY = 4;   // biggest group that can reserve
+export const MAX_CAP = 8;     // most seats staff can set for one table (walk-ins)
 
 // Weekday number (0 = Sunday) : [opens, closes] in hours. Days not listed are closed.
 export const HOURS = { 1: [18, 23], 4: [18, 23], 5: [18, 23], 6: [16, 23] };
 
 export const STEP = 30;               // minutes between booking times
-export const LAST_BEFORE_CLOSE = 60;  // last booking starts this many minutes before closing
+export const LAST_BEFORE_CLOSE = 0;   // last booking time is this many minutes before closing (0 = closing time itself)
 export const DUR_MIN = 120;           // minutes a booking holds its table
 export const HORIZON_DAYS = 90;       // how far ahead guests can book
 export const GUEST_LEAD_MIN = 15;     // guests must book at least this far ahead

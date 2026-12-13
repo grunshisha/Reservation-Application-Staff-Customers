@@ -103,7 +103,7 @@ async function poll() {
   try {
     const d = await api(MODE === 'staff' ? '/api/staff/state' : '/api/availability');
     S.err = false; S.notConfigured = false; S.authed = true;
-    S.skew = d.now - Date.now(); S.cfg = d.cfg; S.tables = d.tables; S.summary = d.summary; S.res = d.reservations || [];
+    S.skew = d.now - Date.now(); S.cfg = d.cfg; S.tables = d.tables || []; S.summary = d.summary; S.res = d.reservations || [];
     if (MODE === 'staff') detectNew();
     if (!S.ready) { S.ready = true; buildMain(); } else update();
     forms.forEach(f => f.reload());
@@ -131,7 +131,7 @@ const tbl = n => S.tables.find(x => x.n === n) || { n, cap: 4, st: 'free', party
 
 function statusHTML() {
   const s = S.summary;
-  const key = s.free >= 3 ? 'open' : s.free >= 1 ? 'few' : 'full';
+  const key = s.level || 'open';
   const cls = key === 'open' ? 'st-free' : key === 'few' ? 'st-soon' : 'st-busy';
   const icon = key === 'full'
     ? '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
@@ -139,7 +139,7 @@ function statusHTML() {
   return `<div class="hero ${cls}"><div class="badge">${icon}</div><div>
     <h1>${esc(t(key))}</h1>
     <p class="seats">${esc(t('seatsLeft', s.seats))}</p>
-    <p class="m">${esc(t('tablesFree', s.free, s.total))} · ${esc(t('updatedAt', clock()))}</p></div></div>`;
+    <p class="m">${MODE === 'staff' ? esc(t('tablesFree', s.free, s.total)) + ' · ' : ''}${esc(t('updatedAt', clock()))}</p></div></div>`;
 }
 function cell(n) {
   const x = tbl(n);
@@ -209,7 +209,6 @@ function buildMain() {
     </div>`;
   } else {
     main.innerHTML = `<div class="guest stack"><div id="notes"></div><div id="status"></div>
-      <section class="card"><h2>${esc(t('planTitle'))}</h2><div id="plan"></div></section>
       <section class="card"><h2>${esc(t('bookTitle'))}</h2><p class="hint">${esc(t('bookLead'))}</p><div id="book"></div></section></div>`;
     forms.push(buildForm($('#book'), { staff: false }));
   }
@@ -265,12 +264,13 @@ function buildForm(host, opts) {
   }
   F.cm = F.date.slice(0, 7);
   F.time = '';
+  if (F.party > S.cfg.maxParty) F.party = S.cfg.maxParty;
   const p = 'bk' + (opts.staff ? 's' : 'g');
   const slotsPath = opts.staff ? '/api/staff/slots' : '/api/slots';
   const bookPath = opts.staff ? '/api/staff/book' : '/api/book';
   host.innerHTML = `<form class="bk" novalidate>
     <div class="f"><div class="lg" id="${p}-dl">${esc(t('date'))}</div><div class="cal" id="${p}-cal" role="group" aria-labelledby="${p}-dl"></div><p class="hint" id="${p}-caldate"></p></div>
-    <fieldset class="f"><legend>${esc(t('party'))}</legend><div class="chips" id="${p}-party">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<button type="button" data-p="${n}" aria-pressed="${n === F.party}" aria-label="${esc(t('peopleN', n))}">${n}</button>`).join('')}</div></fieldset>
+    <fieldset class="f"><legend>${esc(t('party'))}</legend><div class="chips" id="${p}-party">${Array.from({ length: S.cfg.maxParty }, (_, i) => i + 1).map(n => `<button type="button" data-p="${n}" aria-pressed="${n === F.party}" aria-label="${esc(t('peopleN', n))}">${n}</button>`).join('')}</div></fieldset>
     <fieldset class="f"><legend>${esc(t('time'))}</legend><div class="slots" id="${p}-slots"></div><p class="hint" id="${p}-hint"></p></fieldset>
     <div class="f"><label for="${p}-name">${esc(t('name'))}</label><input id="${p}-name" autocomplete="name" maxlength="40" value="${esc(F.name)}"></div>
     <div class="f"><label for="${p}-note">${esc(t('note'))}</label><input id="${p}-note" maxlength="200" value="${esc(F.note)}"></div>
@@ -347,7 +347,7 @@ function buildForm(host, opts) {
       if (opts.staff) { closeSheet(); poll(); }
       else {
         form.hidden = true; done.hidden = false;
-        done.innerHTML = `<h2>${esc(t('doneTitle'))}</h2><p><b>${esc(fmtDate(rec.date))} ${esc(rec.time)}</b> · ${esc(t('peopleN', rec.party))}</p><p>${esc(t('seatsLabel'))} ${rec.tables.map(n => `<b>${n}</b>`).join(' + ')}</p><p>${esc(t('doneNote'))}</p><button type="button" class="btn" id="again">${esc(t('again'))}</button>`;
+        done.innerHTML = `<h2>${esc(t('doneTitle'))}</h2><p><b>${esc(fmtDate(rec.date))} ${esc(rec.time)}</b> · ${esc(t('peopleN', rec.party))}</p><p>${esc(t('doneNote'))}</p><button type="button" class="btn" id="again">${esc(t('again'))}</button>`;
         $('#again', done).addEventListener('click', () => { buildMain(); });
         poll();
       }

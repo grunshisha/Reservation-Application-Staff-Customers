@@ -1,6 +1,6 @@
 # Grun Shisha: seats and reservations
 
-- **Public page** (`/`): live seat availability and online booking for 1 to 8 people. Share this link on Instagram and Google Maps.
+- **Public page** (`/`): live seat availability and online booking for 1 to 4 people. Share this link on Instagram and Google Maps.
 - **Staff page** (`/staff/`): for the shop iPad. PIN login, table status, reservation list, alerts for new bookings.
 - Japanese by default, English with the EN button.
 
@@ -32,13 +32,13 @@ Never put the PIN or secret in the code. They live only in Cloudflare.
 
 All booking rules are at the top of `shared/logic.js`:
 opening hours per weekday (`HOURS`), seats per table (`DEFAULT_CAP`, or change per table on the iPad),
-how long a booking holds a table (`DUR_MIN`, 120 minutes), how far ahead guests can book (`HORIZON_DAYS`),
+how long a booking holds a table (`DUR_MIN`, 120 minutes), how far ahead guests can book (`HORIZON_DAYS`), the biggest group that can reserve (`MAX_PARTY`, 4),
 and which tables can be joined for big groups (`BLOCKS`). Times are Japan time.
 The shop name is in `public/index.html` and `public/staff/index.html`.
 
 ## How it works
 
-- Guests see only each table's status, never names. Bookings are assigned to a table automatically (smallest table that fits, or two joined tables for 5 to 8).
+- Guests see only the number of seats open right now. They never see tables, table numbers or other guests' names. Bookings are assigned to a table automatically (smallest table that fits, or two joined tables if staff have made tables bigger).
 - The pages refresh by themselves: every 4 seconds on the staff iPad, every 15 seconds for guests.
 - Staff login lasts 30 days on the iPad. Ten wrong PINs from one address lock login for 15 minutes.
 
