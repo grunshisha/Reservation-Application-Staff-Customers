@@ -1,10 +1,7 @@
 // Booking rules. All times are Japan time (JST, UTC+9, no daylight saving).
 
 export const TABLES = [1, 2, 3, 4, 5, 6, 7, 8];
-export const BLOCKS = [
-  [2, 3], [4, 5], [6, 7],
-  [2, 3, 4, 5], [4, 5, 6, 7],
-]; // neighbouring tables that can be joined for large groups
+export const BLOCKS = [[1, 2, 3, 4], [5, 6, 7, 8]]; // preferred four-seat table groups
 export const DEFAULT_CAP = 4;                   // seats per table until staff change it on the iPad
 export const MAX_PARTY = 4;   // biggest group that can reserve
 export const MAX_CAP = 8;     // most seats staff can set for one table (walk-ins)
@@ -81,8 +78,21 @@ export function assign(party, start, c) {
     .filter((n) => tableFree(n, start, c) && capOf(n, c) >= party)
     .sort((a, b) => capOf(a, c) - capOf(b, c) || a - b);
   if (singles.length) return [singles[0]];
-  for (const block of BLOCKS) {
-    if (block.every((n) => tableFree(n, start, c)) && block.reduce((seats, n) => seats + capOf(n, c), 0) >= party) return block;
+  if (party >= 4) {
+    for (const block of BLOCKS) {
+      if (block.every((n) => tableFree(n, start, c)) && block.reduce((seats, n) => seats + capOf(n, c), 0) >= party) return block;
+    }
+  }
+  for (let i = 0; i < TABLES.length; i++) {
+    let seats = 0;
+    const block = [];
+    for (let j = i; j < TABLES.length; j++) {
+      const n = TABLES[j];
+      if (!tableFree(n, start, c)) break;
+      block.push(n);
+      seats += capOf(n, c);
+      if (seats >= party) return block;
+    }
   }
   return null;
 }
