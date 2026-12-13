@@ -1,7 +1,11 @@
 // Booking rules. All times are Japan time (JST, UTC+9, no daylight saving).
 
 export const TABLES = [1, 2, 3, 4, 5, 6, 7, 8];
-export const BLOCKS = [[1, 2, 3, 4], [5, 6, 7, 8]]; // preferred four-seat table groups
+export const BLOCKS = {
+  2: [[1, 2], [7, 8]],
+  3: [[1, 2, 3], [6, 7, 8]],
+  4: [[1, 2, 3, 4], [5, 6, 7, 8]],
+}; // preferred corner table groups
 export const DEFAULT_CAP = 4;                   // seats per table until staff change it on the iPad
 export const MAX_PARTY = 4;   // biggest group that can reserve
 export const MAX_CAP = 8;     // most seats staff can set for one table (walk-ins)
@@ -13,7 +17,7 @@ export const STEP = 30;               // minutes between booking times
 export const LAST_BEFORE_CLOSE = 0;   // last booking time is this many minutes before closing (0 = closing time itself)
 export const DUR_MIN = 120;           // minutes a booking holds its table
 export const HORIZON_DAYS = 90;       // how far ahead guests can book
-export const GUEST_LEAD_MIN = 15;     // guests must book at least this far ahead
+export const GUEST_LEAD_MIN = 0;      // guests may book the currently open time slot
 
 export const DUR = DUR_MIN * 60000;
 const JST = 9 * 3600000;
@@ -74,15 +78,16 @@ export function tableFree(n, start, c) {
   return true;
 }
 export function assign(party, start, c) {
+  const preferred = BLOCKS[party];
+  if (preferred) {
+    for (const block of preferred) {
+      if (block.every((n) => tableFree(n, start, c)) && block.reduce((seats, n) => seats + capOf(n, c), 0) >= party) return block;
+    }
+  }
   const singles = TABLES
     .filter((n) => tableFree(n, start, c) && capOf(n, c) >= party)
     .sort((a, b) => capOf(a, c) - capOf(b, c) || a - b);
   if (singles.length) return [singles[0]];
-  if (party >= 4) {
-    for (const block of BLOCKS) {
-      if (block.every((n) => tableFree(n, start, c)) && block.reduce((seats, n) => seats + capOf(n, c), 0) >= party) return block;
-    }
-  }
   for (let i = 0; i < TABLES.length; i++) {
     let seats = 0;
     const block = [];

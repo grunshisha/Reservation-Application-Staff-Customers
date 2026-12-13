@@ -41,7 +41,7 @@ On the staff page, tap **営業日の設定 / Opening days**:
 All booking rules are at the top of `shared/logic.js`:
 the normal opening hours per weekday (`HOURS`), seats per table (`DEFAULT_CAP`, or change per table on the iPad),
 how long a booking holds a table (`DUR_MIN`, 120 minutes), how far ahead guests can book (`HORIZON_DAYS`), the biggest group that can reserve (`MAX_PARTY`, 4),
-and which neighboring tables can be joined for big groups (`BLOCKS`). Four-person parties use tables 1–4 first, then 5–8 for a second simultaneous group. Times are Japan time.
+and which corner table groups are prioritized (`BLOCKS`). Three-person parties prioritize 1–3, then 6–8; four-person parties prioritize 1–4, then 5–8. Times are Japan time.
 The shop name is in `public/index.html` and `public/staff/index.html`.
 
 ## How it works
