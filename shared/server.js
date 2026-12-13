@@ -14,7 +14,24 @@ export function json(data, status = 200, headers = {}) {
 export const readJson = async (request) => { try { return await request.json(); } catch (e) { return {}; } };
 
 /* ---------- data ---------- */
+// Creates any missing tables on first use, so the database needs no manual setup.
+// Same content as migrations/0001_init.sql. Safe to run repeatedly.
+let schemaReady = null;
+export function ensureSchema(env) {
+  if (!schemaReady) {
+    schemaReady = env.DB.batch([
+      env.DB.prepare('CREATE TABLE IF NOT EXISTS floor_tables (n INTEGER PRIMARY KEY, cap INTEGER NOT NULL DEFAULT 4, status TEXT NOT NULL DEFAULT \'free\', party INTEGER NOT NULL DEFAULT 0, since INTEGER)'),
+      env.DB.prepare('INSERT OR IGNORE INTO floor_tables (n) VALUES (1),(2),(3),(4),(5),(6),(7),(8)'),
+      env.DB.prepare('CREATE TABLE IF NOT EXISTS reservations (id TEXT PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', party INTEGER NOT NULL, start INTEGER NOT NULL, tables TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'confirmed\', source TEXT NOT NULL DEFAULT \'guest\', created_at INTEGER NOT NULL)'),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_res_start ON reservations (start)'),
+      env.DB.prepare('CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)'),
+    ]).catch((e) => { schemaReady = null; throw e; });
+  }
+  return schemaReady;
+}
+
 export async function loadCtx(env) {
+  await ensureSchema(env);
   const now = Date.now();
   const [tr, rr] = await Promise.all([
     env.DB.prepare('SELECT n, cap, status, party FROM floor_tables').all(),
@@ -144,11 +161,13 @@ export const clearCookie = () => 'staff=; HttpOnly; Secure; SameSite=Strict; Pat
 // Returns null when the request carries a valid staff session, otherwise a Response to send back.
 export async function requireStaff(request, env) {
   if (!configured(env)) return json({ error: 'not_configured' }, 500);
+  await ensureSchema(env);
   const m = /(?:^|;\s*)staff=(\d+)\.([0-9a-f]+)/.exec(request.headers.get('cookie') || '');
   if (m && Number(m[1]) > Date.now() && same(m[2], await hmac(env.SESSION_SECRET, 'session:' + m[1]))) return null;
   return json({ error: 'unauthorized' }, 401);
 }
 export async function tooManyAttempts(env, ip) {
+  await ensureSchema(env);
   const since = Date.now() - 15 * 60000;
   await env.DB.prepare('DELETE FROM login_attempts WHERE at < ?').bind(since).run();
   const r = await env.DB.prepare('SELECT COUNT(*) AS c FROM login_attempts WHERE ip = ? AND at >= ?').bind(ip, since).first();

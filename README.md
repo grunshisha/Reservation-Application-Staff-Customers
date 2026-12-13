@@ -10,14 +10,14 @@ Customers' names and notes are only visible to logged-in staff.
 ## Set it up (about 15 minutes)
 
 1. **Create a free Cloudflare account** at dash.cloudflare.com.
-2. **Create the database.** Storage & Databases → D1 → Create database. Name it `grun-reservations`.
-   Open it, go to the Console tab, paste the whole of `migrations/0001_init.sql` and run it.
+2. **Create the database.** Storage & Databases → D1 → Create database (any name, for example `grun-reservation`).
+   The app creates its own tables the first time it is used. `migrations/0001_init.sql` holds the same tables if you ever want to create them by hand.
 3. **Create the site.** Workers & Pages → Create → Pages → Connect to Git → pick this repository.
    - Framework preset: None
    - Build command: leave empty
    - Build output directory: `public`
-4. **Connect the database.** Project → Settings → Bindings → Add → D1 database.
-   Variable name must be exactly `DB`, database `grun-reservations`.
+4. **Connect the database** (this is a Pages project, so there is no `wrangler` file in the repo; do not add one). Project → Settings → Bindings → Add → D1 database.
+   Variable name must be exactly `DB`. Pick the database you created in step 2.
 5. **Set the secrets.** Settings → Variables and Secrets → Add (type: Secret):
    - `STAFF_PIN`: the PIN staff type on the iPad (for example 6 digits)
    - `SESSION_SECRET`: a long random string (30+ characters)
