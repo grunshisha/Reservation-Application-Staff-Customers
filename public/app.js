@@ -318,10 +318,11 @@ function buildForm(host, opts) {
   const dayHours = key => { const h = hoursOf(key); return h ? `${fmtMin(h[0])}–${fmtMin(h[1])}` : ''; };
   function renderCal(focus) {
     const [y, m] = F.cm.split('-').map(Number);
-    const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    const lead = (firstDow - 2 + 7) % 7, days = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const title = new Intl.DateTimeFormat(locale(), { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1, 12)));
     const wdf = new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' });
-    const wd = Array.from({ length: 7 }, (_, i) => `<span class="wd">${esc(wdf.format(new Date(Date.UTC(2023, 0, 1 + i, 12))))}</span>`).join('');
+    const wd = Array.from({ length: 7 }, (_, i) => `<span class="wd">${esc(wdf.format(new Date(Date.UTC(2023, 0, 3 + i, 12))))}</span>`).join('');
     let cells = ''; for (let i = 0; i < lead; i++) cells += '<span></span>';
     for (let d = 1; d <= days; d++) {
       const k = `${y}-${pad(m)}-${pad(d)}`;
@@ -471,10 +472,11 @@ function openSchedule() {
     }
     function drawCal() {
       const [y, m] = cm.split('-').map(Number);
-      const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+      const lead = (firstDow - 2 + 7) % 7, days = new Date(Date.UTC(y, m, 0)).getUTCDate();
       const title = new Intl.DateTimeFormat(locale(), { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1, 12)));
       const wdf = new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' });
-      const wd = Array.from({ length: 7 }, (_, i) => `<span class="wd">${esc(wdf.format(new Date(Date.UTC(2023, 0, 1 + i, 12))))}</span>`).join('');
+      const wd = Array.from({ length: 7 }, (_, i) => `<span class="wd">${esc(wdf.format(new Date(Date.UTC(2023, 0, 3 + i, 12))))}</span>`).join('');
       let cells = ''; for (let i = 0; i < lead; i++) cells += '<span></span>';
       for (let d = 1; d <= days; d++) {
         const k = `${y}-${pad(m)}-${pad(d)}`;
