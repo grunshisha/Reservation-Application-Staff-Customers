@@ -180,7 +180,7 @@ body{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px
 .wrap{max-width:1440px}
 .top{min-height:84px;padding-block:12px;border-bottom:1px solid var(--line);margin-bottom:32px}
 .brand{display:flex;align-items:center;gap:12px;margin-right:auto;font-family:var(--f-body);font-weight:400;letter-spacing:0}
-.brand-mark{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--grun-line-brass);border-radius:50%;color:var(--grun-parchment);font:400 1.5rem/1 var(--f-display)}
+.brand-mark{width:86px;height:44px;display:block;object-fit:contain;object-position:left center}
 .brand-lockup{display:grid;gap:2px}
 .brand-name{font:400 1.2rem/1 var(--f-body);letter-spacing:.22em}
 .brand-detail{color:var(--muted);font:500 .625rem/1.3 var(--f-body);letter-spacing:.12em;text-transform:uppercase}
@@ -248,7 +248,7 @@ h2{font:400 clamp(1.6rem,2.4vw,2rem)/1.1 var(--f-display);letter-spacing:-.015em
 :focus-visible{outline:2px solid var(--grun-focus);outline-offset:3px}
 @media (max-width:640px){
   .top{min-height:72px;margin-bottom:24px}
-  .brand-mark{width:40px;height:40px}
+  .brand-mark{width:78px;height:40px}
   .brand-detail{font-size:.56rem}
   .conn{font-size:.65rem}
   .lang{padding-left:6px}
