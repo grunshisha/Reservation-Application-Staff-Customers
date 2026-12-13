@@ -28,10 +28,18 @@ Customers' names and notes are only visible to logged-in staff.
 
 Never put the PIN or secret in the code. They live only in Cloudflare.
 
+## Holidays, festivals and sudden problems (staff iPad)
+
+On the staff page, tap **営業日の設定 / Opening days**:
+- Tap a date, then choose **Closed**, **Open with custom hours** (for a festival or a normally closed day), or **Normal hours** to undo.
+- A staff-only note can be added to any date. Customers never see notes.
+- **Pause online booking** stops all new customer bookings right away. The public page shows a notice instead of the form. Staff can still add bookings. Tap **Resume** (also shown as a banner on the staff screen) to turn it back on.
+- Closing a date does not cancel bookings already made. The screen shows how many there are so staff can contact those guests.
+
 ## Changing the rules
 
 All booking rules are at the top of `shared/logic.js`:
-opening hours per weekday (`HOURS`), seats per table (`DEFAULT_CAP`, or change per table on the iPad),
+the normal opening hours per weekday (`HOURS`), seats per table (`DEFAULT_CAP`, or change per table on the iPad),
 how long a booking holds a table (`DUR_MIN`, 120 minutes), how far ahead guests can book (`HORIZON_DAYS`), the biggest group that can reserve (`MAX_PARTY`, 4),
 and which tables can be joined for big groups (`BLOCKS`). Times are Japan time.
 The shop name is in `public/index.html` and `public/staff/index.html`.

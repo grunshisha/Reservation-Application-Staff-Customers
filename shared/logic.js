@@ -40,16 +40,20 @@ export function dowOf(key) {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 // [first minute, last minute] a booking may start, or null when closed.
-export function hoursFor(key) {
+// ov = date overrides set by staff: { 'YYYY-MM-DD': { closed, open, close } } (minutes since midnight).
+export function hoursFor(key, ov = {}) {
+  const o = ov[key];
+  if (o) return o.closed ? null : [o.open, o.close - LAST_BEFORE_CLOSE];
   const h = HOURS[dowOf(key)];
   return h ? [h[0] * 60, h[1] * 60 - LAST_BEFORE_CLOSE] : null;
 }
-export function validSlot(date, time) {
+export function validSlot(date, time, ov = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return false;
   if (dateKey(startMs(date, '12:00')) !== date) return false;   // rejects 2026-02-31 and similar
-  const hr = hoursFor(date);
+  const hr = hoursFor(date, ov);
   if (!hr) return false;
   const [h, m] = time.split(':').map(Number);
+  if (h > 23 || m > 59) return false;
   const min = h * 60 + m;
   return min >= hr[0] && min <= hr[1] && min % STEP === 0;
 }

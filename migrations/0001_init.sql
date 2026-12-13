@@ -26,3 +26,16 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   ip TEXT    NOT NULL,
   at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS date_overrides (
+  date      TEXT PRIMARY KEY,
+  closed    INTEGER NOT NULL DEFAULT 0,
+  open_min  INTEGER NOT NULL DEFAULT 0,
+  close_min INTEGER NOT NULL DEFAULT 0,
+  note      TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

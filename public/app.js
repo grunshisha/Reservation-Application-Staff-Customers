@@ -30,7 +30,15 @@ ja: {
   slowNote: 'データに接続できません。表示が古い可能性があります。',
   notConfigured: 'サーバーの設定が完了していません。README の手順を確認してください。',
   pinTitle: 'スタッフ用ログイン', pinLabel: 'PINコード', pinGo: 'ログイン', pinBad: 'PINコードが違います',
-  pinLocked: '失敗が続いたため、しばらくお待ちください（15分）', logout: 'ログアウト'
+  pinLocked: '失敗が続いたため、しばらくお待ちください（15分）', logout: 'ログアウト',
+  schedBtn: '営業日の設定', schedTitle: '営業日の設定', pickDay: '変更したい日をタップしてください。',
+  normalIs: '通常：', schedClosed: '休業', schedNormal: '通常どおり', schedClosedSet: '休業にする', schedCustom: '営業時間を変更・臨時営業',
+  from: '開始', to: '終了', memo: 'メモ（スタッフのみ）', save: '保存', saved: '保存しました',
+  lgOn: '通常営業', lgClosed: '休業に変更', lgCustom: '時間変更・臨時営業', lgOff: '通常休み',
+  resCount: n => `この日は予約が${n}件あります。予約は自動では取り消されません。`,
+  schedPause: 'オンライン予約を一時停止', pauseHelp: '急なトラブルのときに使います。再開するまでお客様は予約できません。スタッフは予約を追加できます。',
+  pauseNow: 'いま停止する', resume: '再開', pausedBanner: 'オンライン予約は停止中です。', pausedNow: '停止中',
+  guestPaused: 'ただいまオンライン予約を一時停止しています。お店へご連絡ください。'
 },
 en: {
   open: 'Seats available', few: 'Almost full', full: 'Full',
@@ -54,7 +62,15 @@ en: {
   slowNote: 'Can\'t reach live data. What you see may be out of date.',
   notConfigured: 'The server is not set up yet. See the README for the steps.',
   pinTitle: 'Staff login', pinLabel: 'PIN code', pinGo: 'Log in', pinBad: 'Wrong PIN',
-  pinLocked: 'Too many failed attempts. Please wait 15 minutes.', logout: 'Log out'
+  pinLocked: 'Too many failed attempts. Please wait 15 minutes.', logout: 'Log out',
+  schedBtn: 'Opening days', schedTitle: 'Opening days', pickDay: 'Tap a date to change it.',
+  normalIs: 'Normal:', schedClosed: 'Closed', schedNormal: 'Normal hours', schedClosedSet: 'Closed', schedCustom: 'Open with custom hours',
+  from: 'From', to: 'Until', memo: 'Note (staff only)', save: 'Save', saved: 'Saved',
+  lgOn: 'Normally open', lgClosed: 'Closed by staff', lgCustom: 'Custom hours', lgOff: 'Normally closed',
+  resCount: n => `${n} ${n === 1 ? 'reservation' : 'reservations'} already on this date. They are not cancelled automatically.`,
+  schedPause: 'Pause online booking', pauseHelp: 'Use this for sudden problems. Customers cannot book until you resume. Staff can still add bookings.',
+  pauseNow: 'Pause now', resume: 'Resume', pausedBanner: 'Online booking is paused.', pausedNow: 'Paused',
+  guestPaused: 'Online booking is paused right now. Please contact the shop.'
 }};
 let lang = 'ja';
 try { const s = localStorage.getItem('sb-lang'); if (s === 'ja' || s === 'en') lang = s; } catch (e) {}
@@ -68,6 +84,14 @@ const locale = () => lang === 'ja' ? 'ja-JP' : 'en-US';
 const utcNoon = key => { const [y, m, d] = key.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)); };
 const addDays = (key, n) => { const [y, m, d] = key.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const dowOf = key => utcNoon(key).getUTCDay();
+const fmtMin = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+// [opens, closes] in minutes for a date, or null when closed. Staff overrides win over the weekly hours.
+function hoursOf(key) {
+  const ov = S.cfg.overrides && S.cfg.overrides[key];
+  if (ov) return ov.c ? null : [ov.o, ov.e];
+  const h = S.cfg.hours[dowOf(key)];
+  return h ? [h[0] * 60, h[1] * 60] : null;
+}
 
 async function api(path, body) {
   const init = { credentials: 'same-origin', cache: 'no-store' };
@@ -81,7 +105,7 @@ async function api(path, body) {
 
 /* ---------- state ---------- */
 const S = { cfg: null, tables: [], summary: { free: 0, seats: 0, total: 8 }, res: [], serverNow: 0, skew: 0,
-  ready: false, err: false, notConfigured: false, authed: true, sound: false };
+  ready: false, err: false, notConfigured: false, authed: true, sound: false, schedule: { paused: false, overrides: {} } };
 let forms = [];
 let F = { date: '', party: 2, time: '', name: '', note: '', cm: '' };
 let last = {};
@@ -103,9 +127,13 @@ async function poll() {
   try {
     const d = await api(MODE === 'staff' ? '/api/staff/state' : '/api/availability');
     S.err = false; S.notConfigured = false; S.authed = true;
+    const wasPaused = !!(S.cfg && S.cfg.paused);
+    S.schedule = d.schedule || { paused: false, overrides: {} };
     S.skew = d.now - Date.now(); S.cfg = d.cfg; S.tables = d.tables || []; S.summary = d.summary; S.res = d.reservations || [];
     if (MODE === 'staff') detectNew();
-    if (!S.ready) { S.ready = true; buildMain(); } else update();
+    if (!S.ready) { S.ready = true; buildMain(); }
+    else if (MODE === 'guest' && !!S.cfg.paused !== wasPaused) buildMain();
+    else update();
     forms.forEach(f => f.reload());
   } catch (e) {
     if (e.status === 401 && MODE === 'staff') { S.authed = false; S.ready = false; showLogin(); return; }
@@ -190,6 +218,7 @@ function buildChrome() {
   $('#lang').setAttribute('aria-label', lang === 'ja' ? '言語' : 'Language');
   document.documentElement.lang = lang;
   const lo = $('#logout'); if (lo) { lo.textContent = t('logout'); lo.hidden = !(MODE === 'staff' && S.authed && S.ready); }
+  const sb = $('#schedbtn'); if (sb) { sb.textContent = t('schedBtn'); sb.hidden = !(MODE === 'staff' && S.authed && S.ready); }
 }
 function buildMain() {
   last = {}; forms = [];
@@ -209,8 +238,10 @@ function buildMain() {
     </div>`;
   } else {
     main.innerHTML = `<div class="guest stack"><div id="notes"></div><div id="status"></div>
-      <section class="card"><h2>${esc(t('bookTitle'))}</h2><p class="hint">${esc(t('bookLead'))}</p><div id="book"></div></section></div>`;
-    forms.push(buildForm($('#book'), { staff: false }));
+      <section class="card"><h2>${esc(t('bookTitle'))}</h2>${S.cfg.paused
+        ? `<p class="notice">${esc(t('guestPaused'))}</p>`
+        : `<p class="hint">${esc(t('bookLead'))}</p><div id="book"></div>`}</section></div>`;
+    if (!S.cfg.paused) forms.push(buildForm($('#book'), { staff: false }));
   }
   buildChrome();
   update();
@@ -222,7 +253,10 @@ function update() {
   setHTML($('#status'), 'status', statusHTML());
   setHTML($('#plan'), 'plan', planHTML());
   if (MODE === 'staff') setHTML($('#list'), 'list', listHTML());
-  setHTML($('#notes'), 'notes', S.err ? `<p class="notice">${esc(t('slowNote'))}</p>` : '');
+  let notes = '';
+  if (S.err) notes += `<p class="notice">${esc(t('slowNote'))}</p>`;
+  if (MODE === 'staff' && S.schedule.paused) notes += `<p class="notice">${esc(t('pausedBanner'))} <button type="button" class="btn sm" id="resume">${esc(t('resume'))}</button></p>`;
+  setHTML($('#notes'), 'notes', notes);
   forms.forEach(f => f.refresh());
 }
 
@@ -257,11 +291,9 @@ function showLogin() {
 function buildForm(host, opts) {
   const today = S.cfg.today;
   const horizon = addDays(today, S.cfg.horizonDays);
-  const bookable = k => k >= today && k <= horizon && !!S.cfg.hours[dowOf(k)];
-  if (!F.date || !bookable(F.date)) {
-    F.date = '';
-    for (let i = 0; i <= S.cfg.horizonDays && !F.date; i++) { const k = addDays(today, i); if (bookable(k)) F.date = k; }
-  }
+  const bookable = k => k >= today && k <= horizon && !!hoursOf(k);
+  const nextBookable = () => { for (let i = 0; i <= S.cfg.horizonDays; i++) { const k = addDays(today, i); if (bookable(k)) return k; } return ''; };
+  if (!F.date || !bookable(F.date)) F.date = nextBookable() || today;
   F.cm = F.date.slice(0, 7);
   F.time = '';
   if (F.party > S.cfg.maxParty) F.party = S.cfg.maxParty;
@@ -281,7 +313,7 @@ function buildForm(host, opts) {
   const calEl = $('#' + p + '-cal'), calDate = $('#' + p + '-caldate');
   let times = null, seq = 0;
 
-  const dayHours = key => { const h = S.cfg.hours[dowOf(key)]; return h ? `${pad(h[0])}:00–${pad(h[1])}:00` : ''; };
+  const dayHours = key => { const h = hoursOf(key); return h ? `${fmtMin(h[0])}–${fmtMin(h[1])}` : ''; };
   function renderCal(focus) {
     const [y, m] = F.cm.split('-').map(Number);
     const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), days = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -293,7 +325,8 @@ function buildForm(host, opts) {
       const k = `${y}-${pad(m)}-${pad(d)}`;
       cells += `<button type="button" data-d="${k}" class="${k === today ? 'td' : ''}" aria-pressed="${k === F.date}" aria-label="${esc(fmtDate(k))}" ${bookable(k) ? '' : 'disabled'}>${d}</button>`;
     }
-    calEl.innerHTML = `<div class="cal-h"><button type="button" data-cm="-1" aria-label="${esc(t('prevMonth'))}" ${F.cm <= today.slice(0, 7) ? 'disabled' : ''}>‹</button><strong>${esc(title)}</strong><button type="button" data-cm="1" aria-label="${esc(t('nextMonth'))}" ${F.cm >= horizon.slice(0, 7) ? 'disabled' : ''}>›</button></div><div class="cal-g">${wd}${cells}</div>`;
+    const html = `<div class="cal-h"><button type="button" data-cm="-1" aria-label="${esc(t('prevMonth'))}" ${F.cm <= today.slice(0, 7) ? 'disabled' : ''}>‹</button><strong>${esc(title)}</strong><button type="button" data-cm="1" aria-label="${esc(t('nextMonth'))}" ${F.cm >= horizon.slice(0, 7) ? 'disabled' : ''}>›</button></div><div class="cal-g">${wd}${cells}</div>`;
+    if (calEl.dataset.k !== html) { calEl.innerHTML = html; calEl.dataset.k = html; }
     calDate.textContent = `${fmtDate(F.date)} · ${dayHours(F.date)}`;
     if (focus) { const el = calEl.querySelector(focus); if (el) el.focus(); }
   }
@@ -310,6 +343,12 @@ function buildForm(host, opts) {
     hint.textContent = times === null ? t('loadingSlots') : any ? '' : t('noSlots');
   }
   async function reload() {
+    if (!bookable(F.date)) {   // staff may have closed the chosen day since it was picked
+      const nd = nextBookable();
+      if (!nd) { times = []; renderCal(); refresh(); return; }
+      F.date = nd; F.cm = nd.slice(0, 7); F.time = ''; times = null;
+    }
+    renderCal(); refresh();
     const my = ++seq;
     try {
       const d = await api(`${slotsPath}?date=${F.date}&party=${F.party}`);
@@ -409,6 +448,91 @@ function openTable(n) {
     });
   });
 }
+function openSchedule() {
+  openSheet(host => {
+    const today = S.cfg.today, horizon = addDays(today, S.cfg.horizonDays);
+    let cm = today.slice(0, 7), sel = '', mode = 'normal', op = 16 * 60, cl = 23 * 60, note = '';
+    host.innerHTML = `<div class="sh-head"><h2 id="sh-title">${esc(t('schedTitle'))}</h2><button type="button" class="x" data-close aria-label="${esc(t('close'))}">×</button></div>
+      <div id="sc-pause"></div>
+      <div class="sc-grid"><div><div class="cal" id="sc-cal"></div>
+      <ul class="legend"><li class="st-free"><i></i>${esc(t('lgOn'))}</li><li class="st-busy"><i></i>${esc(t('lgClosed'))}</li><li class="st-soon"><i></i>${esc(t('lgCustom'))}</li><li><i style="border-style:dashed;border-color:var(--line);background:transparent"></i>${esc(t('lgOff'))}</li></ul></div>
+      <div id="sc-edit"></div></div>`;
+    host.closest('.sheet').classList.add('wide');
+    const ovOf = k => (S.schedule.overrides || {})[k];
+    const stateOf = k => { const o = ovOf(k); return o ? (o.closed ? 'closed' : 'custom') : (S.cfg.hours[dowOf(k)] ? 'on' : 'off'); };
+
+    function drawPause() {
+      const p = S.schedule.paused;
+      $('#sc-pause').innerHTML = `<div class="rvbox pausebox"><div><p><b>${esc(t('schedPause'))}</b>${p ? ` <span class="chip st-busy">${esc(t('pausedNow'))}</span>` : ''}</p>
+        <p class="hint">${esc(t('pauseHelp'))}</p></div>
+        <button type="button" class="btn ${p ? 'primary' : 'danger'}" data-sc="pause">${esc(p ? t('resume') : t('pauseNow'))}</button></div>`;
+    }
+    function drawCal() {
+      const [y, m] = cm.split('-').map(Number);
+      const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const title = new Intl.DateTimeFormat(locale(), { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1, 12)));
+      const wdf = new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' });
+      const wd = Array.from({ length: 7 }, (_, i) => `<span class="wd">${esc(wdf.format(new Date(Date.UTC(2023, 0, 1 + i, 12))))}</span>`).join('');
+      let cells = ''; for (let i = 0; i < lead; i++) cells += '<span></span>';
+      for (let d = 1; d <= days; d++) {
+        const k = `${y}-${pad(m)}-${pad(d)}`;
+        const ok = k >= today && k <= horizon;
+        cells += `<button type="button" data-sd="${k}" data-s="${ok ? stateOf(k) : ''}" class="${k === today ? 'td' : ''}" aria-pressed="${k === sel}" aria-label="${esc(fmtDate(k))}" ${ok ? '' : 'disabled'}>${d}</button>`;
+      }
+      $('#sc-cal').innerHTML = `<div class="cal-h"><button type="button" data-scm="-1" aria-label="${esc(t('prevMonth'))}" ${cm <= today.slice(0, 7) ? 'disabled' : ''}>‹</button><strong>${esc(title)}</strong><button type="button" data-scm="1" aria-label="${esc(t('nextMonth'))}" ${cm >= horizon.slice(0, 7) ? 'disabled' : ''}>›</button></div><div class="cal-g">${wd}${cells}</div>`;
+    }
+    const opts = (from, to, cur) => { let o = ''; for (let m = from; m <= to; m += 30) o += `<option value="${m}" ${m === cur ? 'selected' : ''}>${fmtMin(m)}</option>`; return o; };
+    function drawEdit() {
+      const box = $('#sc-edit');
+      if (!sel) { box.innerHTML = `<p class="hint">${esc(t('pickDay'))}</p>`; return; }
+      box.dataset.has = '1';
+      const w = S.cfg.hours[dowOf(sel)];
+      const normal = w ? `${fmtMin(w[0] * 60)}–${fmtMin(w[1] * 60)}` : t('schedClosed');
+      const n = S.res.filter(r => r.date === sel).length;
+      const mb = (m, label) => `<button type="button" class="btn sm" data-m="${m}" aria-pressed="${mode === m}">${esc(label)}</button>`;
+      box.innerHTML = `<h3 class="dh">${esc(fmtDate(sel))}</h3>
+        <p class="hint">${esc(t('normalIs'))} ${esc(normal)}</p>
+        <div class="row" role="group">${mb('normal', t('schedNormal'))}${mb('closed', t('schedClosedSet'))}${mb('custom', t('schedCustom'))}</div>
+        ${mode === 'custom' ? `<div class="sc-row"><div class="f"><label for="sc-op">${esc(t('from'))}</label><select id="sc-op">${opts(600, 1410, op)}</select></div>
+          <div class="f"><label for="sc-cl">${esc(t('to'))}</label><select id="sc-cl">${opts(630, 1440, cl)}</select></div></div>` : ''}
+        ${mode !== 'normal' ? `<div class="f"><label for="sc-note">${esc(t('memo'))}</label><input id="sc-note" maxlength="60" value="${esc(note)}"></div>` : ''}
+        ${n && mode !== 'normal' ? `<p class="notice">${esc(t('resCount', n))}</p>` : ''}
+        <button type="button" class="btn primary" data-sc="save">${esc(t('save'))}</button>`;
+    }
+    function pick(k) {
+      sel = k;
+      const o = ovOf(k), w = S.cfg.hours[dowOf(k)];
+      if (o) { mode = o.closed ? 'closed' : 'custom'; op = o.closed ? (w ? w[0] * 60 : 960) : o.open; cl = o.closed ? (w ? w[1] * 60 : 1380) : o.close; note = o.note || ''; }
+      else { mode = 'normal'; op = w ? w[0] * 60 : 960; cl = w ? w[1] * 60 : 1380; note = ''; }
+      drawCal(); drawEdit();
+    }
+    drawPause(); drawCal(); drawEdit();
+
+    host.addEventListener('input', e => { if (e.target.id === 'sc-note') note = e.target.value; });
+    host.addEventListener('change', e => {
+      if (e.target.id === 'sc-op') { op = +e.target.value; if (cl <= op) cl = Math.min(1440, op + 60); drawEdit(); }
+      if (e.target.id === 'sc-cl') cl = +e.target.value;
+    });
+    host.addEventListener('click', async e => {
+      const sd = e.target.closest('[data-sd]'), sm = e.target.closest('[data-scm]'), md = e.target.closest('[data-m]'), act = e.target.closest('[data-sc]');
+      if (sm && !sm.disabled) { const [y, m] = cm.split('-').map(Number); const nd = new Date(Date.UTC(y, m - 1 + (+sm.dataset.scm), 1)); cm = `${nd.getUTCFullYear()}-${pad(nd.getUTCMonth() + 1)}`; drawCal(); return; }
+      if (sd && !sd.disabled) { pick(sd.dataset.sd); return; }
+      if (md) { mode = md.dataset.m; drawEdit(); return; }
+      if (!act || act.disabled) return;
+      act.disabled = true;
+      if (act.dataset.sc === 'pause') {
+        await staffCall('/api/staff/schedule', { action: 'pause', paused: !S.schedule.paused });
+        drawPause(); return;
+      }
+      let ok;
+      if (mode === 'normal') ok = await staffCall('/api/staff/schedule', { action: 'clear', date: sel });
+      else if (mode === 'closed') ok = await staffCall('/api/staff/schedule', { action: 'set', date: sel, closed: true, note });
+      else ok = await staffCall('/api/staff/schedule', { action: 'set', date: sel, closed: false, open: op, close: cl, note });
+      if (ok) toast(t('saved'));
+      drawCal(); drawEdit(); drawPause();
+    });
+  });
+}
 function openAdd() {
   openSheet(host => {
     host.innerHTML = `<div class="sh-head"><h2 id="sh-title">${esc(t('addRes'))}</h2><button type="button" class="x" data-close aria-label="${esc(t('close'))}">×</button></div><div id="addhost"></div>`;
@@ -450,6 +574,8 @@ document.addEventListener('click', async e => {
   if (e.target.closest('[data-close]')) { closeSheet(); return; }
   const tb = e.target.closest('[data-t]'); if (tb && MODE === 'staff') { openTable(+tb.dataset.t); return; }
   if (e.target.closest('#addres')) { openAdd(); return; }
+  if (e.target.closest('#schedbtn')) { openSchedule(); return; }
+  if (e.target.closest('#resume')) { await staffCall('/api/staff/schedule', { action: 'pause', paused: false }); return; }
   if (e.target.closest('#logout')) { try { await fetch('/api/staff/login', { method: 'DELETE', credentials: 'same-origin' }); } catch (x) {} S.authed = false; S.ready = false; showLogin(); return; }
   if (e.target.closest('#snd')) {
     S.sound = !S.sound; const b = $('#snd'); b.setAttribute('aria-pressed', String(S.sound)); b.textContent = t(S.sound ? 'soundOn' : 'soundOff');

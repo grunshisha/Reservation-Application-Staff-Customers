@@ -25,6 +25,8 @@ export function ensureSchema(env) {
       env.DB.prepare('CREATE TABLE IF NOT EXISTS reservations (id TEXT PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', party INTEGER NOT NULL, start INTEGER NOT NULL, tables TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'confirmed\', source TEXT NOT NULL DEFAULT \'guest\', created_at INTEGER NOT NULL)'),
       env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_res_start ON reservations (start)'),
       env.DB.prepare('CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)'),
+      env.DB.prepare('CREATE TABLE IF NOT EXISTS date_overrides (date TEXT PRIMARY KEY, closed INTEGER NOT NULL DEFAULT 0, open_min INTEGER NOT NULL DEFAULT 0, close_min INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT \'\')'),
+      env.DB.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)'),
     ]).catch((e) => { schemaReady = null; throw e; });
   }
   return schemaReady;
@@ -33,11 +35,16 @@ export function ensureSchema(env) {
 export async function loadCtx(env) {
   await ensureSchema(env);
   const now = Date.now();
-  const [tr, rr] = await Promise.all([
+  const [tr, rr, orr, sr] = await Promise.all([
     env.DB.prepare('SELECT n, cap, status, party FROM floor_tables').all(),
     env.DB.prepare("SELECT * FROM reservations WHERE status IN ('confirmed','seated') AND start >= ? ORDER BY start")
       .bind(startOfDayJst(now)).all(),
+    env.DB.prepare('SELECT date, closed, open_min, close_min, note FROM date_overrides WHERE date >= ?').bind(dateKey(now)).all(),
+    env.DB.prepare("SELECT value FROM settings WHERE key = 'booking_paused'").all(),
   ]);
+  const overrides = {};
+  for (const o of orr.results) overrides[o.date] = { closed: !!o.closed, open: o.open_min, close: o.close_min, note: o.note || '' };
+  const paused = sr.results.length > 0 && sr.results[0].value === '1';
   const tables = {};
   for (const r of tr.results) tables[r.n] = r;
   const res = rr.results.map((r) => ({
@@ -45,11 +52,18 @@ export async function loadCtx(env) {
     source: r.source, created_at: r.created_at, tables: JSON.parse(r.tables),
     date: dateKey(r.start), time: timeStr(r.start),
   }));
-  return { now, tables, res };
+  return { now, tables, res, overrides, paused };
 }
 
+// Public form of the date overrides: no notes. c = closed, o/e = opens/closes in minutes.
+const publicOverrides = (c) => {
+  const out = {};
+  for (const [k, o] of Object.entries(c.overrides)) out[k] = o.closed ? { c: 1 } : { o: o.open, e: o.close };
+  return out;
+};
 const config = (c) => ({
   today: dateKey(c.now), horizonDays: HORIZON_DAYS, hours: HOURS, step: STEP, durMin: DUR_MIN, maxParty: MAX_PARTY,
+  overrides: publicOverrides(c), paused: c.paused,
 });
 
 function summarize(c) {
@@ -66,6 +80,7 @@ export function publicView(c) {
 export function staffView(c) {
   return {
     now: c.now, cfg: config(c), summary: summarize(c),
+    schedule: { paused: c.paused, overrides: c.overrides },
     tables: TABLES.map((n) => {
       const e = effStatus(n, c);
       const t = c.tables[n] || {};
@@ -80,11 +95,11 @@ export function staffView(c) {
 
 /* ---------- reservations ---------- */
 export function slotsFor(date, party, c, source = 'guest') {
-  const hr = hoursFor(date);
+  const hr = hoursFor(date, c.overrides);
   const times = [];
-  if (!hr || !withinHorizon(date, c.now)) return times;
+  if (!hr || !withinHorizon(date, c.now) || (source === 'guest' && c.paused)) return times;
   const lead = source === 'staff' ? -30 : GUEST_LEAD_MIN;
-  for (let m = hr[0]; m <= hr[1]; m += STEP) {
+  for (let m = hr[0]; m <= hr[1] && m < 1440; m += STEP) {
     const time = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     const start = startMs(date, time);
     times.push({ t: time, ok: start >= c.now + lead * 60000 && assign(party, start, c) !== null });
@@ -98,10 +113,12 @@ export async function createReservation(env, input, source) {
   const party = Number(input.party);
   const date = String(input.date || '');
   const time = String(input.time || '');
-  if (!name || !Number.isInteger(party) || party < 1 || party > MAX_PARTY || !validSlot(date, time)) {
+  if (!name || !Number.isInteger(party) || party < 1 || party > MAX_PARTY) {
     return { status: 400, body: { error: 'invalid' } };
   }
   const c = await loadCtx(env);
+  if (source === 'guest' && c.paused) return { status: 503, body: { error: 'paused' } };
+  if (!validSlot(date, time, c.overrides)) return { status: 400, body: { error: 'invalid' } };
   const start = startMs(date, time);
   const lead = source === 'staff' ? -30 : GUEST_LEAD_MIN;
   if (!withinHorizon(date, c.now) || start < c.now + lead * 60000) return { status: 400, body: { error: 'invalid' } };

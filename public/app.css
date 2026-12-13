@@ -166,3 +166,21 @@ body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(40px 
 .login{max-width:420px;margin:32px auto}
 .top .btn.sm{min-height:40px}
 .sheet{overscroll-behavior:contain}
+
+/* opening days (staff) */
+.cal-g button[data-s="closed"]{background:var(--busy-bg);border-color:var(--busy);color:var(--busy)}
+.cal-g button[data-s="custom"]{background:var(--soon-bg);border-color:var(--soon)}
+.cal-g button[data-s="off"]{background:transparent;border-style:dashed;color:var(--muted)}
+.cal-g button[data-s][aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);border-style:solid}
+.sc-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+.sc-row .f{flex:1;min-width:120px}
+#sc-edit{display:grid;gap:12px}
+#sc-pause{margin-bottom:12px}
+.sheet .legend{margin-top:10px}
+
+.sheet.wide{width:min(900px,calc(100% - 24px))}
+.sc-grid{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:760px){.sc-grid{grid-template-columns:minmax(0,1fr)}}
+.pausebox{grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-bottom:14px}
+@media (max-width:560px){.pausebox{grid-template-columns:minmax(0,1fr)}}
+.sc-grid .dh:first-child{margin-top:0}
