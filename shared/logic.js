@@ -14,7 +14,7 @@ export const MAX_CAP = 8;     // most seats staff can set for one table (walk-in
 export const HOURS = { 0: [16, 23], 1: [18, 23], 4: [18, 23], 5: [18, 23], 6: [16, 23] };
 
 export const STEP = 30;               // minutes between booking times
-export const LAST_BEFORE_CLOSE = 0;   // last booking time is this many minutes before closing (0 = closing time itself)
+export const LAST_BEFORE_CLOSE = 60;  // last booking time is this many minutes before closing
 export const DUR_MIN = 120;           // minutes a booking holds its table
 export const HORIZON_DAYS = 90;       // how far ahead guests can book
 export const GUEST_LEAD_MIN = 0;      // guests may book the currently open time slot
