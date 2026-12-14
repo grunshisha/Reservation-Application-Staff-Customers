@@ -6,7 +6,7 @@ export const BLOCKS = {
   3: [[1, 2, 3], [6, 7, 8]],
   4: [[1, 2, 3, 4], [5, 6, 7, 8]],
 }; // preferred corner table groups
-export const DEFAULT_CAP = 4;                   // seats per table until staff change it on the iPad
+export const DEFAULT_CAP = 1;                   // seats per table until staff change it on the iPad
 export const MAX_PARTY = 4;   // biggest group that can reserve
 export const MAX_CAP = 8;     // most seats staff can set for one table (walk-ins)
 
@@ -77,11 +77,14 @@ export function tableFree(n, start, c) {
   if (t && t.status === 'occupied' && start < c.now + DUR) return false;
   return true;
 }
+// Picks the tables for a booking: the preferred corner group if it is free, otherwise one table that is
+// big enough, otherwise neighbouring free tables, otherwise any free tables (keeping them close together).
 export function assign(party, start, c) {
+  const seatsOf = (block) => block.reduce((seats, n) => seats + capOf(n, c), 0);
   const preferred = BLOCKS[party];
   if (preferred) {
     for (const block of preferred) {
-      if (block.every((n) => tableFree(n, start, c)) && block.reduce((seats, n) => seats + capOf(n, c), 0) >= party) return block;
+      if (block.every((n) => tableFree(n, start, c)) && seatsOf(block) >= party) return block;
     }
   }
   const singles = TABLES
@@ -99,7 +102,24 @@ export function assign(party, start, c) {
       if (seats >= party) return block;
     }
   }
-  return null;
+  // No neighbouring run is long enough: use any free tables, as few and as close together as possible.
+  const free = TABLES.filter((n) => tableFree(n, start, c));
+  let best = null, bestScore = null;
+  for (let mask = 1; mask < (1 << free.length); mask++) {
+    const pick = [];
+    for (let i = 0; i < free.length; i++) if (mask & (1 << i)) pick.push(free[i]);
+    const seats = seatsOf(pick);
+    if (seats < party || pick.some((n) => seats - capOf(n, c) >= party)) continue;   // too small, or a table not needed
+    const score = [pick.length, pick[pick.length - 1] - pick[0], seats - party, ...pick];
+    if (!bestScore || cmp(score, bestScore) < 0) { best = pick; bestScore = score; }
+  }
+  return best;
+}
+function cmp(a, b) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? -1) !== (b[i] ?? -1)) return (a[i] ?? -1) - (b[i] ?? -1);
+  }
+  return 0;
 }
 // What a table looks like right now: free, soon (reserved within the hour) or busy.
 export function effStatus(n, c) {

@@ -20,14 +20,23 @@ let schemaReady = null;
 export function ensureSchema(env) {
   if (!schemaReady) {
     schemaReady = env.DB.batch([
-      env.DB.prepare('CREATE TABLE IF NOT EXISTS floor_tables (n INTEGER PRIMARY KEY, cap INTEGER NOT NULL DEFAULT 4, status TEXT NOT NULL DEFAULT \'free\', party INTEGER NOT NULL DEFAULT 0, since INTEGER)'),
+      env.DB.prepare('CREATE TABLE IF NOT EXISTS floor_tables (n INTEGER PRIMARY KEY, cap INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT \'free\', party INTEGER NOT NULL DEFAULT 0, since INTEGER)'),
       env.DB.prepare('INSERT OR IGNORE INTO floor_tables (n) VALUES (1),(2),(3),(4),(5),(6),(7),(8)'),
       env.DB.prepare('CREATE TABLE IF NOT EXISTS reservations (id TEXT PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', party INTEGER NOT NULL, start INTEGER NOT NULL, tables TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'confirmed\', source TEXT NOT NULL DEFAULT \'guest\', created_at INTEGER NOT NULL)'),
       env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_res_start ON reservations (start)'),
       env.DB.prepare('CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)'),
       env.DB.prepare('CREATE TABLE IF NOT EXISTS date_overrides (date TEXT PRIMARY KEY, closed INTEGER NOT NULL DEFAULT 0, open_min INTEGER NOT NULL DEFAULT 0, close_min INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT \'\')'),
       env.DB.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)'),
-    ]).catch((e) => { schemaReady = null; throw e; });
+    ]).then(async () => {
+      // One time only: every table goes back to the default of 1 seat. Staff can change a table afterwards.
+      const done = await env.DB.prepare("SELECT value FROM settings WHERE key = 'cap_reset_1'").first();
+      if (!done) {
+        await env.DB.batch([
+          env.DB.prepare('UPDATE floor_tables SET cap = 1'),
+          env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('cap_reset_1', '1')"),
+        ]);
+      }
+    }).catch((e) => { schemaReady = null; throw e; });
   }
   return schemaReady;
 }

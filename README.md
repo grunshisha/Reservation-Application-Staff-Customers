@@ -39,14 +39,14 @@ On the staff page, tap **営業日の設定 / Opening days**:
 ## Changing the rules
 
 All booking rules are at the top of `shared/logic.js`:
-the normal opening hours per weekday (`HOURS`), seats per table (`DEFAULT_CAP`, or change per table on the iPad),
+the normal opening hours per weekday (`HOURS`), seats per table (`DEFAULT_CAP`, 1; or change a table on the iPad with the Seats per table button),
 how long a booking holds a table (`DUR_MIN`, 120 minutes), how far ahead guests can book (`HORIZON_DAYS`), the biggest group that can reserve (`MAX_PARTY`, 4),
 and which corner table groups are prioritized (`BLOCKS`). Three-person parties prioritize 1–3, then 6–8; four-person parties prioritize 1–4, then 5–8. Times are Japan time.
 The shop name is in `public/index.html` and `public/staff/index.html`.
 
 ## How it works
 
-- Guests see only the number of seats open right now. They never see tables, table numbers or other guests' names. Bookings are assigned to a table automatically (smallest table that fits, or two joined tables if staff have made tables bigger).
+- Guests see only the number of seats open right now. They never see tables, table numbers or other guests' names. Bookings are assigned to a table automatically (the smallest table that fits, or several tables kept together when a group needs more than one seat).
 - The pages refresh by themselves: every 4 seconds on the staff iPad, every 15 seconds for guests.
 - Staff login lasts 30 days on the iPad. Ten wrong PINs from one address lock login for 15 minutes.
 

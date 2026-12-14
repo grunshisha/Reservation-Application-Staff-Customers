@@ -29,6 +29,7 @@ ja: {
   seatRes: '予約のお客様を着席', reservedFor: r => `${r.time} ${r.name}様 ${r.party}名`,
   connecting: '接続中…', live: 'ライブ', offline: '未接続',
   slowNote: 'データに接続できません。表示が古い可能性があります。',
+  sizesBtn: '席数の設定', sizesTitle: 'テーブルごとの席数', sizesHelp: '初期値は1席です。大きいテーブルだけ変更してください。',
   notConfigured: 'サーバーの設定が完了していません。README の手順を確認してください。',
   pinTitle: 'スタッフ用ログイン', pinLabel: 'PINコード', pinGo: 'ログイン', pinBad: 'PINコードが違います',
   pinLocked: '失敗が続いたため、しばらくお待ちください（15分）', logout: 'ログアウト',
@@ -61,6 +62,7 @@ en: {
   seatRes: 'Seat the reservation', reservedFor: r => `${r.time} ${r.name}, ${r.party} ${r.party === 1 ? 'guest' : 'guests'}`,
   connecting: 'Connecting…', live: 'Live', offline: 'Offline',
   slowNote: 'Can\'t reach live data. What you see may be out of date.',
+  sizesBtn: 'Seats per table', sizesTitle: 'Seats per table', sizesHelp: 'The default is 1 seat. Only change tables that are bigger.',
   notConfigured: 'The server is not set up yet. See the README for the steps.',
   pinTitle: 'Staff login', pinLabel: 'PIN code', pinGo: 'Log in', pinBad: 'Wrong PIN',
   pinLocked: 'Too many failed attempts. Please wait 15 minutes.', logout: 'Log out',
@@ -127,6 +129,7 @@ async function poll() {
   clearTimeout(timer);
   try {
     const d = await api(MODE === 'staff' ? '/api/staff/state' : '/api/availability');
+    if (pending > 0) { timer = setTimeout(poll, 400); return; }
     S.err = false; S.notConfigured = false; S.authed = true;
     const wasPaused = !!(S.cfg && S.cfg.paused);
     S.schedule = d.schedule || { paused: false, overrides: {} };
@@ -230,7 +233,8 @@ function buildMain() {
       <div class="stack">
         <div id="status"></div>
         <section class="card"><div class="row sb"><h2>${esc(t('planTitle'))}</h2>
-          <button type="button" class="btn sm" id="snd" aria-pressed="${S.sound}">${esc(t(S.sound ? 'soundOn' : 'soundOff'))}</button></div>
+          <div class="row"><button type="button" class="btn sm" id="sizesbtn">${esc(t('sizesBtn'))}</button>
+          <button type="button" class="btn sm" id="snd" aria-pressed="${S.sound}">${esc(t(S.sound ? 'soundOn' : 'soundOff'))}</button></div></div>
           <div id="plan"></div></section>
       </div>
       <section class="card"><div class="row sb"><h2>${esc(t('resTitle'))}</h2>
@@ -422,32 +426,40 @@ async function staffCall(path, body) {
   try { await api(path, body); await poll(); return true; }
   catch (e) { if (e.status === 401) { S.authed = false; showLogin(); } else toast(e.status ? t('errSave') : t('errNet'), 'err'); return false; }
 }
-function openTable(n) {
+// Tapping a table switches it straight away: open -> in use, in use -> open, reserved -> guest seated.
+let pending = 0;
+async function quickToggle(n) {
+  const x = S.tables.find(v => v.n === n); if (!x) return;
+  let path, body;
+  if (x.st === 'busy') { path = '/api/staff/table'; body = { n, action: 'free' }; x.st = 'free'; x.party = 0; }
+  else if (x.st === 'soon' && x.r) { path = '/api/staff/reservation'; body = { id: x.r.id, action: 'seat' }; x.st = 'busy'; x.party = x.r.party; }
+  else { path = '/api/staff/table'; body = { n, action: 'use', party: x.cap }; x.st = 'busy'; x.party = x.cap; }
+  update();                       // show it at once, then confirm with the server
+  pending++;
+  try { await api(path, body); }
+  catch (e) {
+    if (e.status === 401) { pending--; S.authed = false; showLogin(); return; }
+    toast(e.status ? t('errSave') : t('errNet'), 'err');
+  }
+  pending--;
+  await poll();
+}
+function openSizes() {
   openSheet(host => {
-    const x = tbl(n);
-    let pick = x.st === 'soon' && x.r ? Math.min(x.r.party, x.cap) : Math.min(2, x.cap);
-    const label = t(x.st === 'free' ? 'free' : x.st === 'soon' ? 'soon' : 'busy');
-    host.innerHTML = `<div class="sh-head"><h2 id="sh-title">${esc(t('tableN', n))}</h2><button type="button" class="x" data-close aria-label="${esc(t('close'))}">×</button></div>
-      <p class="chip st-${x.st}">${esc(label)}</p>
-      ${x.st === 'soon' && x.r ? `<div class="rvbox"><p><b>${esc(t('reservedFor', x.r))}</b></p><button type="button" class="btn primary" data-do="seatres">${esc(t('seatRes'))}</button></div>` : ''}
-      ${x.st === 'busy'
-        ? `<p>${esc(x.party ? t('peopleN', x.party) : '')}</p><button type="button" class="btn primary" data-do="free">${esc(t('freeIt'))}</button>`
-        : `<div class="f"><div class="lg">${esc(t('partyNow'))}</div><div class="chips">${Array.from({ length: x.cap }, (_, k) => k + 1).map(k => `<button type="button" data-sp="${k}" aria-pressed="${k === pick}">${k}</button>`).join('')}</div></div>
-           <button type="button" class="btn primary" data-do="use">${esc(t('startUse'))}</button>`}
-      <div class="f"><div class="lg">${esc(t('capLabel'))}</div><div class="stepper"><button type="button" data-do="cap-" aria-label="−">−</button><output>${x.cap}</output><button type="button" data-do="cap+" aria-label="+">+</button></div></div>`;
+    const draw = focus => {
+      host.innerHTML = `<div class="sh-head"><h2 id="sh-title">${esc(t('sizesTitle'))}</h2><button type="button" class="x" data-close aria-label="${esc(t('close'))}">×</button></div>
+        <p class="hint">${esc(t('sizesHelp'))}</p>
+        <ul class="sizes">${TABLE_NUMBERS.map(n => `<li><span>${esc(t('tableN', n))}</span><div class="stepper"><button type="button" data-sz="${n}" data-d="-1" aria-label="−">−</button><output>${tbl(n).cap}</output><button type="button" data-sz="${n}" data-d="1" aria-label="+">+</button></div></li>`).join('')}</ul>`;
+      if (focus) { const el = host.querySelector(focus); if (el) el.focus(); }
+    };
+    draw();
     host.addEventListener('click', async ev => {
-      const sp = ev.target.closest('[data-sp]');
-      if (sp) { pick = +sp.dataset.sp; host.querySelectorAll('[data-sp]').forEach(b => b.setAttribute('aria-pressed', String(b === sp))); return; }
-      const d = ev.target.closest('[data-do]'); if (!d || d.disabled) return;
-      d.disabled = true;
-      const a = d.dataset.do;
-      if (a === 'use') { if (await staffCall('/api/staff/table', { n, action: 'use', party: pick })) closeSheet(); else d.disabled = false; }
-      else if (a === 'free') { if (await staffCall('/api/staff/table', { n, action: 'free' })) closeSheet(); else d.disabled = false; }
-      else if (a === 'seatres' && x.r) { if (await staffCall('/api/staff/reservation', { id: x.r.id, action: 'seat' })) closeSheet(); else d.disabled = false; }
-      else if (a === 'cap-' || a === 'cap+') {
-        const nc = Math.max(1, Math.min(8, tbl(n).cap + (a === 'cap+' ? 1 : -1)));
-        if (await staffCall('/api/staff/table', { n, action: 'cap', cap: nc })) { prevFocus = prevFocus; openTable(n); } else d.disabled = false;
-      }
+      const b = ev.target.closest('[data-sz]'); if (!b || b.disabled) return;
+      const n = +b.dataset.sz, d = +b.dataset.d, nc = Math.max(1, Math.min(8, tbl(n).cap + d));
+      if (nc === tbl(n).cap) return;
+      b.disabled = true;
+      await staffCall('/api/staff/table', { n, action: 'cap', cap: nc });
+      draw(`[data-sz="${n}"][data-d="${d}"]`);
     });
   });
 }
@@ -576,7 +588,8 @@ document.addEventListener('click', async e => {
     return;
   }
   if (e.target.closest('[data-close]')) { closeSheet(); return; }
-  const tb = e.target.closest('[data-t]'); if (tb && MODE === 'staff') { openTable(+tb.dataset.t); return; }
+  const tb = e.target.closest('[data-t]'); if (tb && MODE === 'staff') { quickToggle(+tb.dataset.t); return; }
+  if (e.target.closest('#sizesbtn')) { openSizes(); return; }
   if (e.target.closest('#addres')) { openAdd(); return; }
   if (e.target.closest('#schedbtn')) { openSchedule(); return; }
   if (e.target.closest('#resume')) { await staffCall('/api/staff/schedule', { action: 'pause', paused: false }); return; }
